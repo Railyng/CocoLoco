@@ -1,45 +1,67 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PlayerShoot : MonoBehaviour
 {
     public GameObject cocoPrefab;
     public Transform shootPoint;
 
-    public float maxForce = 20f;
+    public AudioSource audioSource;
+    public AudioClip shootSound;
 
-    Vector2 startPoint;
-    Vector2 endPoint;
+    public float maxForce = 15f;
+    public float maxDistance = 5f;
 
-    bool isDragging = false;
+    private float currentForce;
 
     void Update()
     {
+        // 🚨 BLOQUEAR INPUT SI EL JUEGO ESTÁ PAUSADO POR PANEL
+        if (GameManager.Instance != null && GameManager.Instance.IsGameBlocked())
+            return;
+
+        UpdateForce();
+
         if (Input.GetMouseButtonDown(0))
         {
-            startPoint = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-            isDragging = true;
-        }
-
-        if (Input.GetMouseButtonUp(0) && isDragging)
-        {
-            endPoint = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-
             Shoot();
-
-            isDragging = false;
         }
+    }
+
+    void UpdateForce()
+    {
+        Vector2 mousePos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+
+        float distance = Vector2.Distance(mousePos, shootPoint.position);
+
+        float percent = Mathf.Clamp01(distance / maxDistance);
+
+        currentForce = percent * maxForce;
     }
 
     void Shoot()
     {
-        Vector2 direction = startPoint - endPoint;
+        if (GameManager.Instance != null)
+            GameManager.Instance.UseCoco();
 
-        float force = Mathf.Clamp(direction.magnitude, 0, maxForce);
+        // 🔊 SONIDO DISPARO
+        if (audioSource != null && shootSound != null)
+            audioSource.PlayOneShot(shootSound);
+
+        Vector2 mousePos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+        Vector2 direction = (mousePos - (Vector2)shootPoint.position).normalized;
 
         GameObject coco = Instantiate(cocoPrefab, shootPoint.position, Quaternion.identity);
 
         Rigidbody2D rb = coco.GetComponent<Rigidbody2D>();
 
-        rb.AddForce(direction.normalized * force, ForceMode2D.Impulse);
+        if (rb != null)
+        {
+            rb.AddForce(direction * currentForce, ForceMode2D.Impulse);
+        }
+    }
+
+    public float GetForcePercent()
+    {
+        return currentForce / maxForce;
     }
 }
